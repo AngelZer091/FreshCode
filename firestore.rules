@@ -1,0 +1,156 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny all paths unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidCrossRefList(list) {
+      return list is list &&
+             list.size() <= 15 &&
+             (list.size() == 0 || (list[0] is string && list[0].size() >= 4 && list[0].size() <= 16 && list[0].matches('^[0-9]+$')));
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidCustomCategory(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+             data.badgeIcon is string && data.badgeIcon.size() >= 1 && data.badgeIcon.size() <= 16 &&
+             data.accentKey in ['EMERALD', 'PERSIMMON', 'CITRUS', 'BERRY', 'ROOT'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomItem(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.variety is string && data.variety.size() <= 80 &&
+             data.categoryKey is string && data.categoryKey.size() >= 1 && data.categoryKey.size() <= 80 &&
+             data.unit in ['LB', 'EACH', 'BUNCH'] &&
+             data.primaryCode is string && data.primaryCode.size() >= 4 && data.primaryCode.size() <= 16 &&
+             data.primaryCode.matches('^[0-9]+$') &&
+             isValidCrossRefList(data.crossRefUpcs) &&
+             data.badgeIcon is string && data.badgeIcon.size() >= 1 && data.badgeIcon.size() <= 16 &&
+             data.imageUri is string && data.imageUri.size() <= 500 &&
+             data.organicSupported is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidItemCrossRef(data, pluId) {
+      return data.plu is string && data.plu.size() >= 4 && data.plu.size() <= 16 &&
+             data.plu == pluId &&
+             isValidCrossRefList(data.crossRefUpcs) &&
+             data.customBadgeIcon is string && data.customBadgeIcon.size() <= 16 &&
+             data.customImageUri is string && data.customImageUri.size() <= 500 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User-Scoped Collections ---
+
+    match /users/{userId}/custom_categories/{categoryId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(categoryId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(categoryId) &&
+                       incoming().keys().hasAll(['name', 'badgeIcon', 'accentKey', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'badgeIcon', 'accentKey', 'createdAt', 'updatedAt']) &&
+                       isValidCustomCategory(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(categoryId) &&
+                       isValidCustomCategory(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'badgeIcon', 'accentKey', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(categoryId);
+    }
+
+    match /users/{userId}/custom_items/{itemId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(itemId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       incoming().keys().hasAll([
+                         'name', 'variety', 'categoryKey', 'unit', 'primaryCode',
+                         'crossRefUpcs', 'badgeIcon', 'imageUri', 'organicSupported',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'name', 'variety', 'categoryKey', 'unit', 'primaryCode',
+                         'crossRefUpcs', 'badgeIcon', 'imageUri', 'organicSupported',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCustomItem(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       isValidCustomItem(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'variety', 'categoryKey', 'unit', 'primaryCode',
+                         'crossRefUpcs', 'badgeIcon', 'imageUri', 'organicSupported',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(itemId);
+    }
+
+    match /users/{userId}/item_cross_refs/{pluId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(pluId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(pluId) &&
+                       incoming().keys().hasAll([
+                         'plu', 'crossRefUpcs', 'customBadgeIcon', 'customImageUri',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'plu', 'crossRefUpcs', 'customBadgeIcon', 'customImageUri',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidItemCrossRef(incoming(), pluId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(pluId) &&
+                       isValidItemCrossRef(incoming(), pluId) &&
+                       incoming().plu == existing().plu &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'crossRefUpcs', 'customBadgeIcon', 'customImageUri', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(pluId);
+    }
+  }
+}

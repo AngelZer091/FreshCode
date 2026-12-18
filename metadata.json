@@ -1,0 +1,6 @@
+{
+  "name": "FreshCode",
+  "description": "Fast produce UPC and PLU code lookup, one-tap copy-paste, barcode display, and camera scanner for fruits and vegetables.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

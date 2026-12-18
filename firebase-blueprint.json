@@ -1,0 +1,157 @@
+{
+  "entities": {
+    "CustomCategory": {
+      "title": "CustomCategory",
+      "description": "A user-created produce or grocery category for organizing custom items.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Display name of the custom category (1 to 40 characters)."
+        },
+        "badgeIcon": {
+          "type": "string",
+          "description": "Emoji or short icon symbol representing the category (1 to 16 characters)."
+        },
+        "accentKey": {
+          "type": "string",
+          "enum": ["EMERALD", "PERSIMMON", "CITRUS", "BERRY", "ROOT"],
+          "description": "Color accent token key for the category badge."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["name", "badgeIcon", "accentKey", "createdAt", "updatedAt"]
+    },
+    "CustomItem": {
+      "title": "CustomItem",
+      "description": "A user-authored produce or store item with primary PLU/UPC, cross-reference UPCs, category, and custom image/icon.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Item display name (1 to 80 characters)."
+        },
+        "variety": {
+          "type": "string",
+          "description": "Item variety, size, or brand note (0 to 80 characters)."
+        },
+        "categoryKey": {
+          "type": "string",
+          "description": "Built-in ProduceCategory name or custom category key prefixed with custom: (1 to 80 characters)."
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["LB", "EACH", "BUNCH"],
+          "description": "Pricing unit enum."
+        },
+        "primaryCode": {
+          "type": "string",
+          "description": "Primary 4-5 digit PLU or 8-14 digit UPC/EAN numeric code."
+        },
+        "crossRefUpcs": {
+          "type": "array",
+          "description": "Up to 15 additional cross-reference UPC or PLU codes shared by this item."
+        },
+        "badgeIcon": {
+          "type": "string",
+          "description": "Curated produce icon badge (1 to 16 characters)."
+        },
+        "imageUri": {
+          "type": "string",
+          "description": "Optional local URI/path of a user-selected photo image (0 to 500 characters)."
+        },
+        "organicSupported": {
+          "type": "boolean",
+          "description": "Whether a 9-prefix organic PLU variant applies to this item."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "name",
+        "variety",
+        "categoryKey",
+        "unit",
+        "primaryCode",
+        "crossRefUpcs",
+        "badgeIcon",
+        "imageUri",
+        "organicSupported",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ItemCrossRef": {
+      "title": "ItemCrossRef",
+      "description": "User cross-reference UPC codes and optional custom image/icon overrides attached to a built-in catalog PLU item.",
+      "type": "object",
+      "properties": {
+        "plu": {
+          "type": "string",
+          "description": "The 4-digit built-in produce PLU matching the document ID."
+        },
+        "crossRefUpcs": {
+          "type": "array",
+          "description": "Up to 15 additional cross-reference UPC or PLU codes for this built-in item."
+        },
+        "customBadgeIcon": {
+          "type": "string",
+          "description": "Optional icon badge override (0 to 16 characters)."
+        },
+        "customImageUri": {
+          "type": "string",
+          "description": "Optional local photo URI override (0 to 500 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "plu",
+        "crossRefUpcs",
+        "customBadgeIcon",
+        "customImageUri",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/custom_categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/CustomCategory" },
+      "description": "Per-user custom produce categories."
+    },
+    "/users/{userId}/custom_items/{itemId}": {
+      "schema": { "$ref": "#/entities/CustomItem" },
+      "description": "Per-user custom produce items with primary and cross-reference UPC codes."
+    },
+    "/users/{userId}/item_cross_refs/{pluId}": {
+      "schema": { "$ref": "#/entities/ItemCrossRef" },
+      "description": "Per-user cross-reference UPCs and image/icon overrides for built-in catalog items."
+    }
+  }
+}
